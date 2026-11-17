@@ -1,0 +1,54 @@
+# ===== Unity（專案在 EscapeVR/ 資料夾）=====
+EscapeVR/[Ll]ibrary/
+EscapeVR/[Tt]emp/
+EscapeVR/[Oo]bj/
+EscapeVR/[Bb]uild/
+EscapeVR/[Bb]uilds/
+EscapeVR/[Ll]ogs/
+EscapeVR/[Uu]ser[Ss]ettings/
+EscapeVR/[Mm]emoryCaptures/
+EscapeVR/[Rr]ecordings/
+EscapeVR/Assets/_Recovery/
+EscapeVR/Assets/_Recovery.meta
+
+# Visual Studio / Rider 自動產生
+EscapeVR/.vs/
+EscapeVR/.vscode/
+EscapeVR/.idea/
+EscapeVR/.gradle/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+
+# ===== Python / 樹莓派 =====
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.pt
+
+# ===== 系統 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 舊版備份（不上傳）
+*_舊版備份.txt
+*_舊版備份.txt.meta
