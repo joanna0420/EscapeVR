@@ -160,7 +160,7 @@ python3 raspberry-pi/card_reader_ai.py --ip ${SSH_CLIENT%% *}
 
 | 方向 | 訊息 | 意義 |
 |---|---|---|
-| Arduino → Unity | `K<0–1023>` | 旋鈕讀值 |
+| Arduino → Unity | `K<0–1023>` | 旋鈕讀值（每 100 ms） |
 | Arduino → Unity | `L<0–1023>` | 光敏讀值（每 100 ms） |
 | Arduino → Unity | `B1`–`B4` | 按下第 1–4 顆按鈕 |
 | Unity → Arduino | `S<0–180>` | 伺服角度（逃脫進度） |
@@ -177,12 +177,12 @@ python3 raspberry-pi/card_reader_ai.py --ip ${SSH_CLIENT%% *}
 | Arduino Uno | 2 | — |
 | 可變電阻（旋鈕） | 1 | #1 A0 |
 | 光敏電阻 + 10 kΩ | 1 | #1 A1（5V–LDR–A1–10kΩ–GND） |
-| 按鈕 | 4 | #1 D2–D5 |
+| 按鈕 | 4 | #1 D2–D5（INPUT_PULLUP，另一腳接 GND） |
 | LED + 電阻 | 4 | #1 D8–D11 |
 | SG90 伺服馬達 | 1 | #1 D6 |
 | TM1637 四位數七段顯示器 | 1 | #1 CLK A2、DIO A3 |
 | 4x4 薄膜鍵盤 | 1 | #2 行 D2–D5、列 D6–D9 |
-| 開始按鈕 | 1 | #2 D10 |
+| 開始按鈕 | 1 | #2 D10（INPUT_PULLUP，另一腳接 GND） |
 | Raspberry Pi + Camera Module 3 | 1 | 網路線或同一個 Wi-Fi 連筆電 |
 | 動物照片卡 | 8 | 自印 |
 
