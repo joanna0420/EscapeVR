@@ -65,7 +65,7 @@
 │   └── ProjectSettings/
 ├── arduino/
 │   ├── board1_panel/         Arduino #1：旋鈕、光敏、按鈕、LED、伺服、TM1637
-│   └── board2_keypad/        Arduino #2：4x4 鍵盤、開始按鈕
+│   └── board2_keypad/        Arduino #2：4x4 鍵盤、開始按鈕、RGB 三色燈
 ├── raspberry-pi/
 │   ├── card_reader_ai.py     第四關 AI 版（YOLO11n）← 主要使用
 │   ├── card_reader.py        第四關 ArUco 版（備用，卡片背面）
@@ -74,8 +74,7 @@
 │   ├── wiring/接線圖.pdf
 │   └── 3d-print/             控制面板固定座 STL 與產生程式
 └── docs/
-    ├── proposal/             提案報告
-    └── slides/               期末簡報（待補）
+    └── proposal/             提案報告（原版與修訂版）
 ```
 
 ### 主要腳本（`EscapeVR/Assets/MyScripts/`）
