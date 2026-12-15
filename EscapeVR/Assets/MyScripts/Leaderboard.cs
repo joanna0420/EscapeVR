@@ -38,11 +38,13 @@ public class Leaderboard : MonoBehaviour
 
     [Header("VR")]
     [Tooltip("戴頭盔時，畫面放在玩家前方多遠（公尺）")]
-    public float vrDistance = 1.6f;
-    public float vrScale = 0.0009f;
+    public float vrDistance = 2.0f;
+    public float vrScale = 0.0011f;
     [Range(0, 1)] public float volume = 0.5f;
 
     public static string TeamName = "";
+    // 正在輸入隊名（這時 GameTimer 不理開始鈕，一定要先按 OK）
+    public static bool WaitingForName;
     static readonly Dictionary<int, int> mistakeByStep = new Dictionary<int, int>();
 
     // 各關答錯時呼叫（step = 那一關的 stepIndex）
@@ -151,6 +153,7 @@ public class Leaderboard : MonoBehaviour
 
         // 還沒確認就按了開始鈕：用目前打的字（沒打就自動取名）
         if (state == State.Name && timer && timer.Started) ConfirmName();
+        WaitingForName = state == State.Name;
     }
 
     void OnNameKey(string id)
@@ -166,7 +169,7 @@ public class Leaderboard : MonoBehaviour
     void ConfirmName()
     {
         TeamName = typed.Trim().Length > 0 ? typed.Trim() : AutoName();
-        state = State.Playing; stateT = 0;
+        state = State.Playing; stateT = 0; WaitingForName = false;
         HideRays();
         if (title)
         {
@@ -408,10 +411,17 @@ public class Leaderboard : MonoBehaviour
         Transform cam = Camera.main ? Camera.main.transform : null;
         if (!cam) return;
         placedT += dt;
-        Vector3 to = root.position - cam.position;
-        bool far = to.magnitude > vrDistance * 1.8f || Vector3.Angle(cam.forward, to) > 65f;
-        if (placedT > 1f && !far) return;
-        if (far) placedT = 0.5f;
+        // 一直平順地跟在頭的正前方（輸入名字時轉頭也找得到鍵盤）
+        if (placedT > 1f)
+        {
+            Vector3 g = cam.forward; g.y = 0;
+            if (g.sqrMagnitude < 0.01f) g = Vector3.forward;
+            g.Normalize();
+            float kf = 1f - Mathf.Exp(-dt * 3f);
+            root.position = Vector3.Lerp(root.position, cam.position + g * vrDistance + Vector3.down * 0.05f, kf);
+            root.rotation = Quaternion.Slerp(root.rotation, Quaternion.LookRotation(g), kf);
+            return;
+        }
 
         Vector3 f = cam.forward; f.y = 0;
         if (f.sqrMagnitude < 0.01f) f = Vector3.forward;

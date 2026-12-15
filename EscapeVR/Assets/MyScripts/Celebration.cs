@@ -136,6 +136,23 @@ public class Celebration : MonoBehaviour
         if (built || !bigText) return;
         built = true;
 
+        // 戴頭盔時，原本的螢幕 UI（Screen Space Overlay）在頭盔裡看不到：
+        // 把大字搬到自己的看板上，飄在玩家前方並跟著頭
+        if (UnityEngine.XR.XRSettings.isDeviceActive && bigText.canvas &&
+            bigText.canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+        {
+            var cgo = new GameObject("CelebrationVRCanvas", typeof(RectTransform));
+            cgo.transform.SetParent(transform, false);
+            var vc = cgo.AddComponent<Canvas>();
+            VRPanel.Make(vc, 1.8f, 2.0f).followHead = true;
+            cgo.AddComponent<CanvasScaler>();
+            var brt = bigText.rectTransform;
+            brt.SetParent(cgo.transform, false);
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
+            brt.anchoredPosition = Vector2.zero;
+            brt.sizeDelta = new Vector2(1600f, 260f);
+        }
+
         Canvas canvas = bigText.canvas;
         if (canvas) width = Mathf.Max(800f, ((RectTransform)canvas.transform).rect.width);
         textBaseScale = bigText.transform.localScale;

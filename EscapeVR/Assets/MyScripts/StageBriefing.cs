@@ -59,9 +59,9 @@ public class StageBriefing : MonoBehaviour
     public List<Page> pages = new List<Page>
     {
         new Page { stepIndex = 1, stageLabel = "第一關", title = "星盤校準",
-            viewer = "・你看得到星盤、指針和發光的光區\n・用數字 0～10 告訴夥伴要轉到哪裡\n・迷霧輪指針會消失，改報「冷」或「熱」\n・追星輪光區會移動，要一直報方向",
+            viewer = "・你看得到星盤、指針和發光的光區\n・用數字 0～10 告訴夥伴要轉到哪裡\n・迷霧輪指針會消失，改報「冷」或「熱」\n・密碼輪：依序報出 1、2、3 三個記號的位置",
             partner = "・你看不到畫面，只能聽夥伴指揮\n・慢慢轉動旋鈕\n・聽到「停」就穩住不要動",
-            goal = "共 3 輪：校準、迷霧、追星。每輪有時間限制，時間到該輪重來。" },
+            goal = "共 3 輪：校準、迷霧、密碼。每輪有時間限制，時間到該輪重來。" },
         new Page { stepIndex = 3, stageLabel = "第二關", title = "燈籠記憶",
             viewer = "・倒數後燈籠會依序亮起顏色，記住順序唸給夥伴\n・幻影輪：顏色會亂跳，要報「顏色」不是第幾盞\n・倒轉輪：請夥伴「倒著」按回去\n・出現「換夥伴按！」之後才能開始按",
             partner = "・面板上有紅、綠、藍、黃 4 顆按鈕\n・照夥伴唸的順序按，每個顏色有自己的音\n・按錯會閃紅光，同一串重新播放",
@@ -355,10 +355,8 @@ public class StageBriefing : MonoBehaviour
         bool vr = UnityEngine.XR.XRSettings.isDeviceActive;
         if (vr)
         {
-            // 有戴頭盔：畫面固定在眼前 0.6 公尺
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = Camera.main;
-            canvas.planeDistance = 0.6f;
+            // 有戴頭盔：飄在前方 1.5 公尺的看板
+            VRPanel.Make(canvas, 1.5f, 1.6f);
         }
         else canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 500;

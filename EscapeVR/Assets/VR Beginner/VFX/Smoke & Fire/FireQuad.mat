@@ -45,6 +45,7 @@ Material:
     - Vector1_E77DEDB5: -0.6
     - _QueueControl: 0
     - _QueueOffset: 0
+    - _XRMotionVectorsPass: 1
     m_Colors:
     - Color_1BAB2477: {r: 0.4667889, g: 0, b: 7.552344, a: 0}
     - Color_FDE5AF0E: {r: 0.11074025, g: 0, b: 1.2011334, a: 0}

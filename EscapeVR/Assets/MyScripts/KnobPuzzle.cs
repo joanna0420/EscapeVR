@@ -32,7 +32,8 @@ public class KnobPuzzle : MonoBehaviour
     public AudioClip roundSound;
 
     [Header("關卡順序（可自己增減、排順序）")]
-    public RoundType[] roundList = { RoundType.Calibrate, RoundType.Blind, RoundType.Chase };
+    // 第 3 輪原本是「追星」（光區即時移動），頭盔走網路會有延遲，改成「密碼」
+    public RoundType[] rounds = { RoundType.Calibrate, RoundType.Blind, RoundType.Combo };
     public float maxAngle = 270f;
 
     [Header("校準")]
@@ -58,6 +59,12 @@ public class KnobPuzzle : MonoBehaviour
     public float comboTime = 25f;
     [Tooltip("剩幾秒開始閃紅光、嗶嗶叫")]
     public float warnTime = 5f;
+
+    [Header("實體面板三色燈 (RGB LED)")]
+    public bool useRgbLed = true;          // 把中間光芒的顏色同步到第二塊 Arduino（鍵盤那塊）的三色燈
+    public bool ledHintInBlind = true;     // 迷霧輪也顯示冷熱；關掉＝迷霧輪只亮藍色，要靠 VR 的人報
+    int ledCode = 0, ledSent = -1;
+    float ledSendTime;
     [Tooltip("失敗時震動幅度（相對星盤大小）")]
     public float shake = 0.04f;
     public Color failColor = new Color(1f, 0.27f, 0.23f);
@@ -65,7 +72,7 @@ public class KnobPuzzle : MonoBehaviour
 
     [Header("密碼")]
     public int comboCount = 3;
-    public float comboWidth = 18f;
+    public float comboZone = 40f;      // 每個記號容許的角度範圍（越大越好轉到）
     public float comboHold = 0.6f;
 
     [Header("外觀")]
@@ -124,7 +131,7 @@ public class KnobPuzzle : MonoBehaviour
     float zoneWidthBuilt = -1f, holdBuilt = -1f;
     int layerCount;
 
-    RoundType Type { get { return roundList[Mathf.Clamp(round, 0, roundList.Length - 1)]; } }
+    RoundType Type { get { return rounds[Mathf.Clamp(round, 0, rounds.Length - 1)]; } }
     float Half { get { return maxAngle / 2f; } }
 
     // =====================================================
@@ -213,7 +220,7 @@ public class KnobPuzzle : MonoBehaviour
             case RoundType.Combo:
             {
                 float t = comboTargets[comboIdx];
-                bool inside = Mathf.Abs(angle - t) <= comboWidth / 2f;
+                bool inside = Mathf.Abs(angle - t) <= comboZone / 2f;
                 hold = inside ? hold + dt : Mathf.Max(0, hold - 2f * dt);
                 if (hold >= comboHold)
                 {
@@ -267,7 +274,7 @@ public class KnobPuzzle : MonoBehaviour
     void StartRound(int i)
     {
         round = i; hold = 0; energy = 0;
-        HintSystem.Progress(stepIndex, "knob." + roundList[Mathf.Clamp(i, 0, roundList.Length - 1)] + "." + i);
+        HintSystem.Progress(stepIndex, "knob." + rounds[Mathf.Clamp(i, 0, rounds.Length - 1)] + "." + i);
         timeLeft = Limit(i); lastShown = Mathf.CeilToInt(timeLeft);
         if (hum) hum.Stop();
         SetPointerVisible(true);
@@ -308,7 +315,7 @@ public class KnobPuzzle : MonoBehaviour
     float Limit() { return Limit(round); }
     float Limit(int i)
     {
-        switch (roundList[Mathf.Clamp(i, 0, roundList.Length - 1)])
+        switch (rounds[Mathf.Clamp(i, 0, rounds.Length - 1)])
         {
             case RoundType.Calibrate: return calibTime;
             case RoundType.Blind: return blindTime;
@@ -376,7 +383,7 @@ public class KnobPuzzle : MonoBehaviour
             yield return null;
         }
 
-        if (round + 1 >= roundList.Length) Finish();
+        if (round + 1 >= rounds.Length) Finish();
         else StartRound(round + 1);
         busy = false;
     }
@@ -390,7 +397,7 @@ public class KnobPuzzle : MonoBehaviour
         zoneRoot.gameObject.SetActive(false);
         SetHold(1f, okColor);
         SetCore(okColor, 0.8f);
-        UpdatePips(roundList.Length);
+        UpdatePips(rounds.Length);
         if (celebration) celebration.Play(clearMessage);
         if (guide) guide.Next();
     }
@@ -428,7 +435,7 @@ public class KnobPuzzle : MonoBehaviour
         while (comboParts.Count < n)
         {
             var p = MakePart("ComboMark" + comboParts.Count, 6, fx);
-            Arc(p.mesh, 0.80f * R, 0.90f * R, 1.0f * R, 0.6f, 1f, 0.6f, -comboWidth / 2f, comboWidth / 2f, 12);
+            Arc(p.mesh, 0.80f * R, 0.90f * R, 1.0f * R, 0.6f, 1f, 0.6f, -comboZone / 2f, comboZone / 2f, 12);
             comboParts.Add(p);
             comboLabels.Add(MakeLabel("ComboNum", fx, 0.7f));
         }
@@ -547,11 +554,11 @@ public class KnobPuzzle : MonoBehaviour
         }
 
         // 回合燈
-        for (int i = 0; i < roundList.Length; i++)
+        for (int i = 0; i < rounds.Length; i++)
         {
             var p = MakePart("Pip" + i, 7, fx);
             Arc(p.mesh, 0f, 0.035f * R, 0.07f * R, 1f, 1f, 0f, 0, 360, 24);
-            float x = (i - (roundList.Length - 1) / 2f) * 0.2f * R;
+            float x = (i - (rounds.Length - 1) / 2f) * 0.2f * R;
             p.go.transform.localPosition += new Vector3(x, -1.25f * R, 0);
             pips.Add(p);
         }
@@ -619,9 +626,43 @@ public class KnobPuzzle : MonoBehaviour
 
     void SetCore(Color c, float k)
     {
+        ledCode = ToLed(c, k);
         Tint(core, c, k);
         Tint(coreHalo, c, k * 0.7f);
     }
+
+    // ===== 三色燈：bit0 紅 bit1 綠 bit2 藍 =====
+    static int ToLed(Color c, float k)
+    {
+        float m = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+        if (m <= 0.001f || k < 0.1f) return 0;
+        int code = 0;
+        if (c.r >= 0.7f * m) code |= 1;
+        if (c.g >= 0.7f * m) code |= 2;
+        if (c.b >= 0.7f * m) code |= 4;
+        return code;
+    }
+
+    void LateUpdate()
+    {
+        if (!useRgbLed || KeypadLink.I == null) return;
+        int code;
+        int cur = guide != null ? guide.Current : -1;
+        if (cur < stepIndex) code = 0;                                   // 還沒到第一關：關
+        else if (finished) code = cur <= stepIndex + 1 ? 2 : 0;         // 過關：綠，走去下一個魔法陣後關
+        else if (round >= 0 && !busy && Limit() > 0 && timeLeft <= warnTime)
+            code = (Time.time * 4f) % 1f < 0.5f ? 1 : 0;                // 最後 5 秒：紅燈閃
+        else if (round >= 0 && !busy && Type == RoundType.Blind && !ledHintInBlind)
+            code = 4;                                                    // 迷霧輪不給提示：藍
+        else code = ledCode;
+        if (code != ledSent && Time.unscaledTime - ledSendTime > 0.08f)
+        {
+            ledSent = code; ledSendTime = Time.unscaledTime;
+            KeypadLink.I.Send("C" + code);
+        }
+    }
+
+    void OnDisable() { if (useRgbLed && KeypadLink.I != null) KeypadLink.I.Send("C0"); ledSent = -1; }
 
     void UpdatePips() { UpdatePips(round); }
     void UpdatePips(int doneCount)
@@ -653,7 +694,7 @@ public class KnobPuzzle : MonoBehaviour
             case RoundType.Combo: title = "密碼"; tip = "依序轉到 1 → 2 → 3"; break;
         }
         progressText.richText = true;
-        string head = "第 " + (round + 1) + " 輪 / " + roundList.Length + "・<color=#FFD54A>" + title + "</color>\n";
+        string head = "第 " + (round + 1) + " 輪 / " + rounds.Length + "・<color=#FFD54A>" + title + "</color>\n";
         int fs = progressText.fontSize > 0 ? progressText.fontSize * 3 / 4 : 0;
         if (Limit() > 0)
         {

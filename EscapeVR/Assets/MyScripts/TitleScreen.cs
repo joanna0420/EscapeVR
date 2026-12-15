@@ -171,9 +171,7 @@ public class TitleScreen : MonoBehaviour
         canvas = cgo.AddComponent<Canvas>();
         if (UnityEngine.XR.XRSettings.isDeviceActive)
         {
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = Camera.main;
-            canvas.planeDistance = 0.6f;
+            VRPanel.Make(canvas, 2.0f, 2.4f).followHead = true;   // 頭盔：飄在前方 2 公尺，跟著頭轉
         }
         else canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 600;

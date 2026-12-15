@@ -36,6 +36,9 @@ public class GameTimer : MonoBehaviour
     {
         bool pressed = Input.GetKeyDown(testKey) ||
                        (KeypadLink.I != null && KeypadLink.I.ConsumeStart());
+        // 剛載入（重玩）的 2 秒內、或還在輸入隊名時，開始鈕不算（避免誤觸直接開始／直接重玩）
+        if (Time.timeSinceLevelLoad < 2f) pressed = false;
+        if (!started && Leaderboard.WaitingForName) pressed = false;
 
         if (!started)
         {

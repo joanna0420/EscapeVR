@@ -125,9 +125,7 @@ public class HintSystem : MonoBehaviour
         canvas = cgo.AddComponent<Canvas>();
         if (UnityEngine.XR.XRSettings.isDeviceActive && Camera.main)
         {
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = Camera.main;
-            canvas.planeDistance = 0.65f;
+            VRPanel.Make(canvas, 1.8f, 2.0f);
         }
         else canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 450;

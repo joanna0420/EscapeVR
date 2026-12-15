@@ -582,9 +582,7 @@ public class FinalEscape : MonoBehaviour
         canvas = cgo.AddComponent<Canvas>();
         if (UnityEngine.XR.XRSettings.isDeviceActive)
         {
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = Camera.main;
-            canvas.planeDistance = 0.6f;
+            VRPanel.Make(canvas, 1.8f, 2.0f);
         }
         else canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 400;

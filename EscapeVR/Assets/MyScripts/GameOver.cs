@@ -45,7 +45,14 @@ public class GameOver : MonoBehaviour
         Spawn();
     }
 
-    static void OnSceneLoaded(Scene s, LoadSceneMode m) { Spawn(); }
+    static void OnSceneLoaded(Scene s, LoadSceneMode m)
+    {
+        Time.timeScale = 1f;
+        Spawn();
+    }
+
+    // 重新載入後，黑幕和聲音慢慢回來
+    static float fadeLeft; static Image fade;
 
     static void Spawn()
     {
@@ -69,6 +76,16 @@ public class GameOver : MonoBehaviour
         src = gameObject.AddComponent<AudioSource>();
         src.playOnAwake = false; src.spatialBlend = 0f; src.ignoreListenerPause = true;
         Build();
+    }
+
+    void LateUpdate()
+    {
+        if (reloading || !fade) return;
+        fadeLeft -= Time.unscaledDeltaTime;
+        float a = Mathf.Clamp01(fadeLeft / 0.6f);
+        fade.color = new Color(0, 0, 0, a);
+        AudioListener.volume = 1f - a;
+        if (fadeLeft <= 0f) { Destroy(fade.canvas.gameObject); fade = null; AudioListener.volume = 1f; }
     }
 
     void Update()
@@ -103,7 +120,8 @@ public class GameOver : MonoBehaviour
         }
         else
         {
-            armed = t >= winArmTime;
+            // 排行榜出現後，開始鈕馬上就能重玩（排行榜上寫著「也可以按面板的開始按鈕」）
+            armed = hideWinPrompt ? t >= 4f : t >= winArmTime;
             winGroup.alpha = hideWinPrompt ? 0f : armed ? Mathf.Clamp01((t - winArmTime) / 0.8f) * (0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 3f)) : 0f;
         }
 
@@ -132,13 +150,25 @@ public class GameOver : MonoBehaviour
     IEnumerator Reload()
     {
         reloading = true;
-        // 畫面先全黑再重新載入
-        var black = MakeImage("Black", canvas.transform, Color.clear);
+        // 畫面先全黑再重新載入（黑幕放在最上層，排行榜也會被蓋住）
+        var bgo = new GameObject("ReloadFade", typeof(RectTransform));
+        DontDestroyOnLoad(bgo);
+        var bc = bgo.AddComponent<Canvas>();
+        bc.renderMode = RenderMode.ScreenSpaceOverlay;
+        bc.sortingOrder = 2000;
+        var black = MakeImage("Black", bgo.transform, Color.clear);
         Stretch(black.rectTransform);
         float a = 0;
-        while (a < 1f) { a += Time.unscaledDeltaTime / 0.5f; black.color = new Color(0, 0, 0, a); yield return null; }
+        while (a < 1f)
+        {
+            a += Time.unscaledDeltaTime / 0.5f;
+            black.color = new Color(0, 0, 0, a);
+            AudioListener.volume = 1f - a;              // 聲音一起淡出
+            yield return null;
+        }
 
         Time.timeScale = 1f;
+        fadeLeft = 0.6f; fade = black;
         var scene = SceneManager.GetActiveScene();
 #if UNITY_EDITOR
         UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(scene.path, new LoadSceneParameters(LoadSceneMode.Single));
@@ -158,9 +188,7 @@ public class GameOver : MonoBehaviour
         canvas = cgo.AddComponent<Canvas>();
         if (UnityEngine.XR.XRSettings.isDeviceActive && Camera.main)
         {
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = Camera.main;
-            canvas.planeDistance = 0.6f;
+            VRPanel.Make(canvas, 1.8f, 2.0f);
         }
         else canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 700;

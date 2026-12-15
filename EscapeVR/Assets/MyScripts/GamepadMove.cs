@@ -7,7 +7,7 @@ using UnityEngine.XR;
 //
 // VR 手把（戴上頭盔才會啟用）：
 //   ・左手搖桿：走路（往頭看的方向）
-//   ・右手搖桿左右推：一次轉 30 度
+//   ・右手搖桿左右推：平順轉身（推越多轉越快）
 //   ・瞬移：手把指向「現在亮著的魔法陣」，光束變綠、魔法陣上方出現提示時，
 //           扣食指的扳機就會瞬移過去
 //
@@ -21,10 +21,16 @@ public class GamepadMove : MonoBehaviour
     public bool invertY = false;       // 上下顛倒就打勾
     public float eyeHeight = 1.7f;
 
+    [Header("鍵盤＋滑鼠（沒帶手把時）")]
+    public bool keyboardMouse = true;      // 方向鍵走路、按住滑鼠右鍵拖曳轉視角
+    public float mouseSensitivity = 2.5f;
+
     [Header("VR 手把")]
     public bool vrStickMove = true;        // 左手搖桿走路
     public float vrMoveSpeed = 1.6f;
-    public float vrSnapAngle = 30f;        // 右手搖桿一次轉幾度（0 = 不轉）
+    [Tooltip("戴頭盔時視角再往上抬幾公尺（覺得太矮就調大）")]
+    public float vrHeightBoost = 0.6f;
+    public float vrTurnSpeed = 90f;        // 右手搖桿左右推：每秒順順地轉幾度（0 = 不轉）
     public bool vrTeleport = true;         // 指向魔法陣扣扳機瞬移
     [Tooltip("光束指到離魔法陣中心多近就算指到（公尺）")]
     public float teleportRadius = 0.8f;
@@ -38,16 +44,42 @@ public class GamepadMove : MonoBehaviour
     Transform offset;
     float pitch;
 
-    bool snapReady = true;
     readonly bool[] trigHeld = new bool[2];
     readonly LineRenderer[] rays = new LineRenderer[2];
     TextMesh hint;
+
+    // Awake 在按開始鈕之前就會執行（就算這個元件被 GameTimer 先關掉），輸入名字時就不會跳轉
+    void Awake()
+    {
+        StopTemplateTurning();
+        Invoke(nameof(StopTemplateTurning), 1f);   // 範本有些元件比較晚才啟動，1 秒後再關一次
+        // 按開始鈕前也能平順轉身
+        var idle = GetComponent<VRIdleTurn>();
+        if (!idle) idle = gameObject.AddComponent<VRIdleTurn>();
+        idle.move = this;
+    }
 
     void Start()
     {
         cc = GetComponent<CharacterController>();
         offset = transform.Find("Camera Offset");
         if (!guide) guide = FindFirstObjectByType<GuideManager>();
+    }
+
+    // 場景原本的 XR 範本自帶「跳轉（Snap Turn）」，會跟我們的平順轉身疊在一起、很暈，
+    // 所以把範本裡所有轉身元件關掉，只留右手搖桿的平順轉身
+    void StopTemplateTurning()
+    {
+        foreach (var b in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!b || b == this) continue;
+            string n = b.GetType().Name;
+            if (n.Contains("SnapTurn") || n.Contains("ContinuousTurn"))
+            {
+                b.enabled = false;
+                Debug.Log("GamepadMove：關掉範本的轉身元件 " + n + "（" + b.gameObject.name + "）");
+            }
+        }
     }
 
     static bool InVR { get { return XRSettings.isDeviceActive; } }
@@ -57,6 +89,25 @@ public class GamepadMove : MonoBehaviour
         Vector2 move = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
         float lookX = Input.GetAxis("RightX");
         float lookY = Input.GetAxis("RightY") * (invertY ? -1 : 1);
+
+        // 沒帶手把時用鍵盤＋滑鼠：方向鍵走路，按住滑鼠右鍵拖曳轉視角
+        // （不用 WASD，因為第三關 A~D 是符文按鍵，會打進密碼）
+        if (keyboardMouse)
+        {
+            Vector2 k = Vector2.zero;
+            if (Input.GetKey(KeyCode.UpArrow)) k.y += 1;
+            if (Input.GetKey(KeyCode.DownArrow)) k.y -= 1;
+            if (Input.GetKey(KeyCode.RightArrow)) k.x += 1;
+            if (Input.GetKey(KeyCode.LeftArrow)) k.x -= 1;
+            if (k != Vector2.zero && move.sqrMagnitude < 0.01f) move = k;   // 方向鍵預設也算在 Horizontal 裡，不要加兩次
+            move = Vector2.ClampMagnitude(move, 1f);
+
+            if (Input.GetMouseButton(1) && !StageBriefing.IsOpen)
+            {
+                transform.Rotate(0, Input.GetAxis("Mouse X") * mouseSensitivity, 0);
+                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mouseSensitivity * (invertY ? -1 : 1), -maxLookAngle, maxLookAngle);
+            }
+        }
 
         // 左右轉身
         transform.Rotate(0, lookX * turnSpeed * Time.deltaTime, 0);
@@ -80,7 +131,7 @@ public class GamepadMove : MonoBehaviour
     void LateUpdate()
     {
         if (offset == null) return;
-        if (InVR) return;                  // 戴頭盔時高度和視角交給頭盔，不要蓋掉
+        if (InVR) return;                  // 戴頭盔時視角交給頭盔；整個人抬高由 VRIdleTurn 處理（開始前也有效）
         offset.localPosition = new Vector3(0, eyeHeight, 0);
         offset.localRotation = Quaternion.Euler(pitch, 0, 0);
     }
@@ -106,15 +157,12 @@ public class GamepadMove : MonoBehaviour
 
         Vector2 rs;
         var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-        if (vrSnapAngle > 0 && cam && right.isValid &&
-            right.TryGetFeatureValue(CommonUsages.primary2DAxis, out rs))
+        if (vrTurnSpeed > 0 && cam && right.isValid &&
+            right.TryGetFeatureValue(CommonUsages.primary2DAxis, out rs) && Mathf.Abs(rs.x) > 0.15f)
         {
-            if (snapReady && Mathf.Abs(rs.x) > 0.7f)
-            {
-                snapReady = false;
-                transform.RotateAround(cam.position, Vector3.up, Mathf.Sign(rs.x) * vrSnapAngle);
-            }
-            else if (Mathf.Abs(rs.x) < 0.3f) snapReady = true;
+            // 平順轉身：推越多轉越快
+            float k = (Mathf.Abs(rs.x) - 0.15f) / 0.85f;
+            transform.RotateAround(cam.position, Vector3.up, Mathf.Sign(rs.x) * k * vrTurnSpeed * Time.deltaTime);
         }
         return v;
     }

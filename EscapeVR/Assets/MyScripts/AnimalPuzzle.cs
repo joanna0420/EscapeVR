@@ -29,6 +29,8 @@ public class AnimalPuzzle : MonoBehaviour
     [Header("召喚台：Slots 留空就自動蓋一座")]
     public Transform[] slots;                // 動物浮出來的位置（由左到右）
     public float slotSpacing = 0.6f;         // 石台之間的間距
+    [Tooltip("石台排成往玩家彎的圓弧，數字越小彎得越厲害（0 = 排成直線）")]
+    public float arcRadius = 1.3f;
     public float floatHeight = 0.8f;         // 動物飄在離地多高
     public float pillarHeight = 0.65f;       // 石柱多高
     public Color stageColor = new Color(0.17f, 0.14f, 0.25f);
@@ -60,7 +62,7 @@ public class AnimalPuzzle : MonoBehaviour
     [Tooltip("每一輪的玩法，數量不夠時後面的輪都用最後一種")]
     public Mode[] modes = { Mode.Normal, Mode.Silhouette, Mode.Shuffle };
     [Tooltip("換位輪：每隔幾秒換一次位置")]
-    public float shuffleSeconds = 6f;
+    public float shuffleEvery = 10f;
     public Color nextColor = new Color(1f, 0.8f, 0.3f);      // 下一隻要收的圓環
     public Color wrongColor = new Color(1f, 0.2f, 0.15f);    // 放錯卡
     [Range(0, 1)] public float volume = 0.6f;
@@ -167,7 +169,7 @@ public class AnimalPuzzle : MonoBehaviour
                 return;
             }
             shuffleT += Time.deltaTime;
-            if (shuffleT >= shuffleSeconds) { shuffleT = 0; Shuffle(); }
+            if (shuffleT >= shuffleEvery) { shuffleT = 0; Shuffle(); }
         }
 
         // 鍵盤測試：按 0~7 當作把那張卡放到相機下
@@ -588,16 +590,24 @@ public class AnimalPuzzle : MonoBehaviour
         {
             // 召喚台正面 (+Z) 會轉向玩家，所以玩家的「左邊」是 +X
             float x = ((count - 1) / 2f - k) * slotSpacing;
+            float z = 0f;
+            if (arcRadius > 0.05f)
+            {
+                // 沿著圓弧排：中間的石台不動，兩端往玩家那邊(+Z)彎過來，才不會卡進後面的牆
+                float a = x / arcRadius;
+                x = Mathf.Sin(a) * arcRadius;
+                z = (1f - Mathf.Cos(a)) * arcRadius;
+            }
             ringMats[k] = MakeMat(ringColor, 2.2f);                 // 每個石台自己的圓環，才能各自變色
 
-            Part(PrimitiveType.Cylinder, stone, new Vector3(x, 0.06f, 0), new Vector3(0.5f, 0.06f, 0.5f));   // 底座
-            Part(PrimitiveType.Cylinder, stone, new Vector3(x, (0.12f + top) / 2, 0), new Vector3(0.42f, (top - 0.12f) / 2, 0.42f));   // 石柱
-            Part(PrimitiveType.Cylinder, ringMats[k], new Vector3(x, top + 0.005f, 0), new Vector3(0.36f, 0.005f, 0.36f));  // 發光圓環
-            Part(PrimitiveType.Cylinder, stone, new Vector3(x, top + 0.01f, 0), new Vector3(0.28f, 0.006f, 0.28f));  // 圓環中間蓋黑，變成一圈
+            Part(PrimitiveType.Cylinder, stone, new Vector3(x, 0.06f,  z), new Vector3(0.5f, 0.06f, 0.5f));   // 底座
+            Part(PrimitiveType.Cylinder, stone, new Vector3(x, (0.12f + top) / 2,  z), new Vector3(0.42f, (top - 0.12f) / 2, 0.42f));   // 石柱
+            Part(PrimitiveType.Cylinder, ringMats[k], new Vector3(x, top + 0.005f,  z), new Vector3(0.36f, 0.005f, 0.36f));  // 發光圓環
+            Part(PrimitiveType.Cylinder, stone, new Vector3(x, top + 0.01f,  z), new Vector3(0.28f, 0.006f, 0.28f));  // 圓環中間蓋黑，變成一圈
 
             var s = new GameObject("Slot" + (k + 1)).transform;
             s.SetParent(stage, false);
-            s.localPosition = new Vector3(x, fy, 0);
+            s.localPosition = new Vector3(x, fy,  z);
             slots[k] = s;
         }
 

@@ -44,7 +44,14 @@ public class RuneTable : MonoBehaviour
     Material[] dotMats;
     static Texture2D dotTex;
 
-    void Awake() { Remember(); }
+    [Tooltip("打勾＝改用程式畫的 16 個簡單圖形（圓圈、三角形、星星…），對照表也會跟著換")]
+    public bool simpleRunes = true;
+
+    void Awake()
+    {
+        if (simpleRunes) runeImages = SimpleRunes.Make();
+        Remember();
+    }
     void Start() { if (Code == null) NewCode(); }
 
     void Remember()

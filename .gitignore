@@ -49,6 +49,9 @@ venv/
 Thumbs.db
 desktop.ini
 
-# 舊版備份（不上傳）
-*_舊版備份.txt
-*_舊版備份.txt.meta
+# 備份檔（不上傳）
+*備份.txt
+*備份.txt.meta
+__pycache__.meta
+EscapeVR/.utmp/
+demo_tts/
